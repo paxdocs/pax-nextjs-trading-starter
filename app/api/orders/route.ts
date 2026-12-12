@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pax, toApiError } from "@/lib/pax";
 import { getSession } from "@/lib/session";
+import { openOrders, orderView } from "@/lib/orders";
 
 const DECIMAL = /^\d+(\.\d+)?$/;
 
@@ -30,21 +31,21 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const order = await pax().orders.place({ marketId, side, price, size, onBehalfOf: session.account });
-    return NextResponse.json({ order });
+    const res = await pax().orders.place({ marketId, side, price, size, onBehalfOf: session.account });
+    return NextResponse.json({ order: orderView(res) });
   } catch (e) {
     const err = toApiError(e);
     return NextResponse.json({ error: err }, { status: err.status });
   }
 }
 
-// GET /api/orders: the connected user's open orders placed through your app.
+// GET /api/orders: the connected user's open orders.
 export async function GET() {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: { code: "NOT_CONNECTED", message: "Connect your PredictAsiaX account first." } }, { status: 401 });
   try {
     const res = await pax().orders.list({ status: ["open", "partially_filled"], onBehalfOf: session.account, limit: 50 });
-    return NextResponse.json(res);
+    return NextResponse.json({ orders: openOrders(res) });
   } catch (e) {
     const err = toApiError(e);
     return NextResponse.json({ error: err }, { status: err.status });
